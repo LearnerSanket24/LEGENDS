@@ -1,7 +1,15 @@
+import dns from "node:dns";
 import { config as loadEnv } from "dotenv";
 import { fileURLToPath } from "node:url";
 
 loadEnv({ path: fileURLToPath(new URL("../.env", import.meta.url)) });
+
+if (
+  (process.env.MONGODB_URI || "").startsWith("mongodb+srv://") &&
+  dns.getServers().every((server) => server === "127.0.0.1" || server === "::1")
+) {
+  dns.setServers(["8.8.8.8", "1.1.1.1"]);
+}
 
 const jwtSecret = process.env.JWT_SECRET || "";
 

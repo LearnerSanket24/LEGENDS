@@ -534,18 +534,64 @@ The following major features were implemented after the last GitHub commit (`780
 - Centered and normalized the 3D geometry via `Box3`, added `RoomEnvironment` PBR reflections, dynamic colorway rim light + subtle glowing orbital halo + soft contact glow, direct canvas drag-to-spin (`legends-hero-drag-zone`), drag handle with momentum coasting, quarter-turn arrows, and preloaded `/models/legends-sneaker.glb` in `client/index.html`.
 - Improved OTP UX & rate-limit headroom: raised general `/api/auth` rate limit in `server/src/app.js` from `20` to `120` (while keeping `otpIpLimiter` at `25` on OTP endpoints) and clarified Gmail Email OTP instructions and optional Phone verification in `client/src/pages/AccountPage.jsx`.
 
-### Verification Results (2026-12-01)
+### Verification Results (2026-12-01 — Post-Deployment-Prep)
 
-- **Backend Test Suite (`npm --prefix server test`):** ✅ `41/41` tests passed, `0` failures (38 existing tests + 3 new Brevo HTTPS REST API & `buildEmailSenderConfig` unit tests in `server/src/services/emailVerification.test.js`).
+- **Backend Test Suite (`npm --prefix server test`):** ✅ `41/41` tests passed, `0` failures (`node --test`, `6711.9ms`):
+  - Covers admin authorization (`requireAdmin`), product inventory/size modeling, user contact verification state, Nominatim GPS address mapping, Google OAuth ID-token verification, delivery agent OTP isolation & workflow, purpose-bound HMAC email OTP lifecycle & Nodemailer Gmail SMTP templates, Razorpay Test Mode order creation/signature verification/webhook & payment persistence, production admin bootstrap protections, Resend & **Brevo HTTPS REST API** OTP delivery (`EMAIL_PROVIDER=brevo`), checkout pricing, password policy, and HMAC webhook signatures.
 - **Live Gmail SMTP Registration Probe:** ✅ `POST http://127.0.0.1:4000/api/auth/register` returned `201` with `otpSent: true` via live Gmail SMTP (`smtp.gmail.com:465`).
-- **Frontend Production Build (`npm --prefix client run build`):** ✅ Passed (`91` modules transformed, `0` errors).
-- **3D Model Asset Check:** ✅ `client/dist/models/legends-sneaker.glb` verified in production build output (`14954276` bytes, ~14.95 MB, under GitHub's 100 MB limit and Vercel static asset limits).
-- **Gmail SMTP Limitation:** Gmail SMTP with an App Password is suited for low-volume local demonstrations; Google enforces daily sending quotas (~500/day for standard Gmail accounts) and may throttle rapid automated bursts, and Render Free restricts outbound SMTP (`465`/`587`).
+- **Frontend Production Build (`npm --prefix client run build`):** ✅ Passed (`vite v6.4.4`, `91` modules transformed in `4.62s`, `0` errors; outputs `dist/index.html`, `dist/assets/index-*.css`, `dist/assets/index-*.js`).
+- **3D Model Asset Check:** ✅ `client/dist/models/legends-sneaker.glb` verified present in production Vite output at `14,954,276` bytes (~14.95 MB, well under GitHub's 100 MB file limit — no Git LFS required — and under Vercel static CDN asset limits).
+- **Syntax & Secret Hygiene Scan:** ✅ `node --check` passed on `server/src/server.js`, `server/src/config.js`, and `server/src/app.js`; recursive search confirmed zero production `localhost:4000` fallbacks and zero real API keys/passwords in tracked source files, `.env.example`, or `vercel.json`.
 
-### Cloud Deployment Preparation (Vercel + Render Free + MongoDB Atlas M0)
+---
 
-- **Environment-Based API URL (`client/src/utils/apiBase.js`, `useAccount.js`, `useCatalog.js`, `IntroLanding.jsx`):** Centralized `API_BASE_URL` via `import.meta.env.VITE_API_URL` and removed hardcoded `http://localhost:4000` fallbacks from production builds.
-- **Standalone Backend Product Catalog (`server/src/data/defaultProducts.js`, `server/src/server.js`, `server/src/scripts/seedProducts.js`):** Removed runtime imports from `../../client/src/data/products.js` so `server/` deploys cleanly as an isolated Render Root Directory.
-- **Render Hosting & Production Security (`server/src/config.js`, `server/src/app.js`, `server/src/server.js`):** Configured Express to bind `0.0.0.0` (`HOST`) and `process.env.PORT`, enabled `app.set("trust proxy", 1)` for rate limiting behind Render's proxy, parsed comma-separated `CLIENT_ORIGIN` values without any `localhost` fallback when `NODE_ENV=production`, added `X-Razorpay-Event-Id` / `OPTIONS` to CORS, and kept `admin`/`admin` defaults disabled in production (`adminBootstrap.js`).
-- **HTTPS Email API Support for Render Free (`server/src/services/emailVerification.js`, `server/src/routes/*.js`):** Added Brevo HTTPS REST API (`https://api.brevo.com/v3/smtp/email` via `EMAIL_PROVIDER=brevo`, `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`) alongside Resend HTTPS API (`EMAIL_PROVIDER=resend`) and refactored route email wiring through `buildEmailSenderConfig(config)`.
-- **Deployment Config & Secret Hygiene (`client/vercel.json`, `client/.env.example`, `server/.env.example`, `client/.gitignore`, `server/.gitignore`):** Added React Router SPA fallback rewrites + static cache headers for `/models/` and `/images/`, created safe `.env.example` templates with zero secrets, and excluded `.env`, `.env.*`, and `node_modules/` across root, client, and server `.gitignore` files.
+## Latest Development Update — Cloud Deployment Preparation: Vercel, Render Free & MongoDB Atlas M0 (2026-12-01)
+
+Prepared the entire codebase for cloud hosting across **Vercel** (frontend), **Render Free** (backend), and **MongoDB Atlas M0** (database) while preserving all existing storefront, 3D WebGL, Google OAuth, Razorpay Test Mode, GPS, Email OTP, Admin, and Delivery features intact.
+
+### 1. Environment-Driven API Base URL (Frontend)
+- Created `client/src/utils/apiBase.js`:
+  - Exports `API_BASE_URL` resolved from `import.meta.env.VITE_API_URL` (with trailing slashes stripped).
+  - Falls back to `http://localhost:4000/api` **only** when `!import.meta.env.PROD` (local Vite development). In production builds, logs an explicit console error if `VITE_API_URL` was omitted so silent misrouting is caught immediately.
+- Replaced hardcoded `http://localhost:4000/api` fallbacks in `client/src/hooks/useAccount.js` and `client/src/hooks/useCatalog.js`, and removed hardcoded `http://localhost:4000` troubleshooting text in `client/src/components/IntroLanding.jsx` with `API_BASE_URL` references.
+
+### 2. Standalone Server Packaging (Render Root Directory = `server`)
+- Extracted `DEFAULT_PRODUCTS` (all 5 sneakers: `phoenix`, `nova`, `stealth`, `terra`, `raptor`) into `server/src/data/defaultProducts.js`.
+- Updated `server/src/server.js` and `server/src/scripts/seedProducts.js` to import from `../data/defaultProducts.js` instead of `../../client/src/data/products.js`, eliminating any cross-directory dependency on `client/` during isolated Render builds.
+
+### 3. Express Binding, Reverse Proxy & Production CORS (`server/src/config.js`, `server/src/app.js`, `server/src/server.js`)
+- `server/src/config.js`:
+  - Added `host: (process.env.HOST || "0.0.0.0").trim()` alongside `port: parsePort(process.env.PORT, 4000)`.
+  - Parsed comma-separated `CLIENT_ORIGIN` values into normalized origin list `clientOrigins`, defaulting to `""` (no `localhost` fallback) whenever `NODE_ENV=production`.
+  - Added Brevo HTTPS API keys (`brevoApiKey`, `brevoSenderEmail`).
+  - Confirmed `adminUsername` and `adminPassword` default to `""` when `isProduction === true` (and `server/src/services/adminBootstrap.js` rejects default `admin`, common weak passwords, or `< 12` character passwords in production).
+- `server/src/app.js`:
+  - Added `app.set("trust proxy", 1)` so `express-rate-limit` uses client IPs accurately behind Render's reverse proxy (`X-Forwarded-For`).
+  - Configured production CORS against `config.clientOrigins` (allowing `http://localhost:5173` and `http://127.0.0.1:5173` only when `!config.isProduction`), including `OPTIONS` method and `X-Razorpay-Event-Id` header alongside `Content-Type`, `Authorization`, and `X-Webhook-Signature`.
+- `server/src/server.js`:
+  - Configured `mongoose.connect(config.mongoUri, { serverSelectionTimeoutMS: 10000 })` for reliable MongoDB Atlas M0 handshake feedback.
+  - Bound Express via `app.listen(config.port, config.host, ...)` and verified `"start": "node src/server.js"` in `server/package.json`.
+
+### 4. Render Free Outbound SMTP Workaround — HTTPS Email APIs (`server/src/services/emailVerification.js`, `server/src/routes/*.js`)
+- Because **Render Free** restricts outbound SMTP ports (`465` / `587`) used by Gmail SMTP, added native **Brevo HTTPS REST API** support (`POST https://api.brevo.com/v3/smtp/email` over TLS port `443`, free tier ~300 emails/day, supports single verified Gmail sender without buying a custom domain):
+  - Activated via `EMAIL_PROVIDER=brevo`, `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, and `EMAIL_FROM_NAME`.
+  - Retained full support for **Resend HTTPS REST API** (`EMAIL_PROVIDER=resend` over port `443`, requires verified domain in `NODE_ENV=production`) and **Gmail SMTP** (`EMAIL_PROVIDER=gmail` for local dev / paid hosts).
+  - Extracted shared `buildEmailSenderConfig(config)` helper and updated `server/src/routes/auth.js`, `orders.js`, `webhooks.js`, and `admin.js` to eliminate duplicated email-config object literals across routes.
+
+### 5. Vercel SPA Routing, Asset Caching & Git Secret Exclusion
+- Created `client/vercel.json`:
+  - Rewrite rule `/(.*)` -> `/index.html` so direct page loads and browser refreshes on `/home`, `/collection`, `/product/:slug`, `/checkout`, `/orders`, `/account`, and `/admin/*` work under React Router without 404 errors.
+  - Long-lived `Cache-Control` headers for `/models/(.*)` (`max-age=31536000, immutable`, optimizing repeat loads of the 14.95 MB `.glb` sneaker model) and `/images/(.*)` (`max-age=604800, stale-while-revalidate=86400`).
+- Updated `.gitignore` rules across root `.gitignore`, `client/.gitignore`, and `server/.gitignore` to exclude `.env`, `.env.*`, `node_modules/`, `dist/`, `.vite/`, and `coverage/` while keeping `!.env.example`.
+- Created `client/.env.example` and updated `server/.env.example` with complete placeholder variables (zero live keys committed).
+
+### 6. Deployment Checklist & Exact Configuration Reference (Not Yet Deployed)
+
+- **MongoDB Atlas M0:** Create M0 cluster + DB user -> add Network Access `0.0.0.0/0` -> set `MONGODB_URI=mongodb+srv://<user>:<pass>@<cluster>.mongodb.net/legends?retryWrites=true&w=majority`.
+- **Render Free (`server/`):**
+  - Root Directory: `server` | Build: `npm install` | Start: `npm start` | Health Check: `/api/health`
+  - Required env vars: `NODE_ENV=production`, `HOST=0.0.0.0`, `CLIENT_ORIGIN=https://<your-app>.vercel.app`, `MONGODB_URI`, `JWT_SECRET` (32+ chars), `ADMIN_USERNAME`, `ADMIN_PASSWORD` (12+ chars, not `admin`), `ADMIN_EMAIL`, `EMAIL_PROVIDER=brevo` (or `resend`), `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, `EMAIL_FROM_NAME=LEGENDS`, `GOOGLE_CLIENT_ID`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, `DELIVERY_WEBHOOK_SECRET`, `CASH_COLLECTION_WEBHOOK_SECRET`.
+- **Vercel (`client/`):**
+  - Framework: `Vite` | Root Directory: `client` | Build: `npm run build` | Output: `dist`
+  - Required env vars: `VITE_API_URL=https://<your-render-service>.onrender.com/api`, `VITE_RAZORPAY_KEY_ID`, `VITE_GOOGLE_CLIENT_ID`.
+- **Google Cloud Console & Razorpay:** Add `https://<your-app>.vercel.app` (alongside `http://localhost:5173`) to Google OAuth Authorized JavaScript Origins; optionally point Razorpay Test Mode webhook to `https://<your-render-service>.onrender.com/api/webhooks/razorpay`.
