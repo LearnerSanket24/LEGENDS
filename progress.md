@@ -534,14 +534,28 @@ The following major features were implemented after the last GitHub commit (`780
 - Centered and normalized the 3D geometry via `Box3`, added `RoomEnvironment` PBR reflections, dynamic colorway rim light + subtle glowing orbital halo + soft contact glow, direct canvas drag-to-spin (`legends-hero-drag-zone`), drag handle with momentum coasting, quarter-turn arrows, and preloaded `/models/legends-sneaker.glb` in `client/index.html`.
 - Improved OTP UX & rate-limit headroom: raised general `/api/auth` rate limit in `server/src/app.js` from `20` to `120` (while keeping `otpIpLimiter` at `25` on OTP endpoints) and clarified Gmail Email OTP instructions and optional Phone verification in `client/src/pages/AccountPage.jsx`.
 
-### Verification Results (2026-12-01 — Post-Deployment-Prep)
+### Verification Results (2026-12-01 — MongoDB Atlas M0 Live Verification)
 
-- **Backend Test Suite (`npm --prefix server test`):** ✅ `41/41` tests passed, `0` failures (`node --test`, `6711.9ms`):
-  - Covers admin authorization (`requireAdmin`), product inventory/size modeling, user contact verification state, Nominatim GPS address mapping, Google OAuth ID-token verification, delivery agent OTP isolation & workflow, purpose-bound HMAC email OTP lifecycle & Nodemailer Gmail SMTP templates, Razorpay Test Mode order creation/signature verification/webhook & payment persistence, production admin bootstrap protections, Resend & **Brevo HTTPS REST API** OTP delivery (`EMAIL_PROVIDER=brevo`), checkout pricing, password policy, and HMAC webhook signatures.
+- **Backend Test Suite Against Live MongoDB Atlas (`npm --prefix server test`):** ✅ `41/41` tests passed, `0` failures (`node --test`, `9364.6ms`):
+  - Executed directly against live MongoDB Atlas cluster `legends` (`ac-wyaxniu-shard-00-*.7ltrhge.mongodb.net`, database `legends`).
+  - Covers admin authorization (`requireAdmin`), product inventory/size modeling, user contact verification state, Nominatim GPS address mapping, Google OAuth ID-token verification (`1623.1ms`), delivery agent OTP isolation & workflow (`5027.9ms`), purpose-bound HMAC email OTP lifecycle & Nodemailer Gmail SMTP templates (`5063.4ms`), Razorpay Test Mode E2E order creation/signature verification/webhook & payment persistence (`3643.1ms`), production admin bootstrap protections, Resend & **Brevo HTTPS REST API** OTP delivery (`EMAIL_PROVIDER=brevo`), checkout pricing, password policy, and HMAC webhook signatures.
+- **Atlas Product Load, Registration, Order & Payment Persistence Probe:** ✅ Verified live HTTP round-trips against Atlas:
+  - `GET /api/health` returned `200 OK` (`status: "ok"`).
+  - `GET /api/products` loaded all `5` migrated sneakers (`phoenix`, `nova`, `stealth`, `terra`, `raptor`) from Atlas preserving ObjectIds (`6b0dbcc19b34699ceb2b9be2`–`6b0dbcc19b34699ceb2b9be6`), `demoPriceInr`, `image` paths, and `sizeInventory`.
+  - `POST /api/auth/register` + `POST /api/auth/login` persisted and authenticated customer account in Atlas `users`.
+  - `POST /api/orders/quote` + `POST /api/orders` persisted order in Atlas `orders`.
+  - `POST /api/orders/:orderId/payment` created live Razorpay Test order (`paymentMode: "test"`, `amount: 546900` paise) and persisted `providerOrderId` in Atlas `orders` (temporary probe docs removed and stock restored afterwards).
+- **Atlas Data Explorer Snapshot (`legends` DB):** ✅ `products` (`5` documents), `users`, `orders`, `reviews`, `deliverywebhookevents` collections initialized cleanly. Local MongoDB (`127.0.0.1:27017/legends`) kept intact (`5` products, `6` users, `4` orders, `8` deliverywebhookevents).
 - **Live Gmail SMTP Registration Probe:** ✅ `POST http://127.0.0.1:4000/api/auth/register` returned `201` with `otpSent: true` via live Gmail SMTP (`smtp.gmail.com:465`).
-- **Frontend Production Build (`npm --prefix client run build`):** ✅ Passed (`vite v6.4.4`, `91` modules transformed in `4.62s`, `0` errors; outputs `dist/index.html`, `dist/assets/index-*.css`, `dist/assets/index-*.js`).
-- **3D Model Asset Check:** ✅ `client/dist/models/legends-sneaker.glb` verified present in production Vite output at `14,954,276` bytes (~14.95 MB, well under GitHub's 100 MB file limit — no Git LFS required — and under Vercel static CDN asset limits).
-- **Syntax & Secret Hygiene Scan:** ✅ `node --check` passed on `server/src/server.js`, `server/src/config.js`, and `server/src/app.js`; recursive search confirmed zero production `localhost:4000` fallbacks and zero real API keys/passwords in tracked source files, `.env.example`, or `vercel.json`.
+- **Frontend Production Build (`npm --prefix client run build`):** ✅ Passed (`vite v6.4.4`, `91` modules transformed in `5.51s`, `0` errors; outputs `dist/index.html`, `dist/assets/index-*.css`, `dist/assets/index-*.js`).
+- **3D Model Asset Check:** ✅ `client/dist/models/legends-sneaker.glb` verified present in production Vite output at `14,954,276` bytes (~14.95 MB, under GitHub's 100 MB file limit — no Git LFS required — and under Vercel static CDN asset limits).
+- **Syntax & Secret Hygiene Scan:** ✅ `node --check` passed on `server/src/server.js`, `server/src/config.js`, and `server/src/app.js`; zero credentials or real API secrets exposed outside `.env`.
+
+### MongoDB Atlas M0 Connection & Product Migration (`server/.env`, `server/src/config.js`)
+
+- Updated `MONGODB_URI` in `server/.env` (untracked) to point to the MongoDB Atlas M0 `Legends` cluster (`mongodb+srv://<username>:<password>@legends.7ltrhge.mongodb.net/legends?retryWrites=true&w=majority`), explicitly targeting the `legends` database.
+- **Windows SRV DNS Loopback Safeguard (`server/src/config.js`):** Resolved `querySrv ECONNREFUSED` caused when Node.js c-ares DNS defaults to `['127.0.0.1']` on Windows by setting `dns.setServers(['8.8.8.8', '1.1.1.1'])` **only** when `MONGODB_URI` starts with `mongodb+srv://` and `dns.getServers()` only contains loopback addresses (`127.0.0.1` / `::1`), leaving cloud container DNS (Render/Linux) untouched.
+- Migrated all 5 local sneaker documents (`phoenix` `₹5,499`, `nova` `₹5,799`, `stealth` `₹4,999`, `terra` `₹6,299`, `raptor` `₹5,999`) from `127.0.0.1:27017/legends.products` to Atlas `legends.products`, preserving exact `_id`, `slug`, `demoPriceInr`, `image`, `availableSizes`, and `sizeInventory` fields without deleting or resetting the local database.
 
 ---
 
