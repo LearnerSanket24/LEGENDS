@@ -1,0 +1,741 @@
+.legends-home {
+  --u: min(100vw / 1440, 100vh / 900);
+  --stage: #070d0d;
+  --surface: #151b1b;
+  --accent: var(--product-accent, #ff6700);
+  --cream: #f4efe4;
+  --ink: #070d0d;
+  --mark: #ff6700;
+  position: relative;
+  background: var(--stage);
+  color: #ffffff;
+}
+
+.legends-3d-canvas {
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+}
+
+.legends-home-section {
+  position: relative;
+  height: 100vh;
+  min-height: 640px;
+}
+
+.legends-home-section--clipped {
+  overflow: hidden;
+}
+
+.legends-home-section--open {
+  overflow: visible;
+}
+
+.legends-home-bg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      var(--glow-size, 48% 60%) at var(--glow-pos, 52% 48%),
+      color-mix(in srgb, var(--accent) 26%, transparent) 0%,
+      color-mix(in srgb, var(--accent) 10%, transparent) 34%,
+      transparent 72%
+    ),
+    linear-gradient(
+      90deg,
+      rgba(4, 8, 8, 0.92) 0%,
+      transparent 22%,
+      transparent 78%,
+      rgba(4, 8, 8, 0.92) 100%
+    ),
+    #070d0d;
+}
+
+.legends-home-bg--hero {
+  --glow-size: 50% 62%;
+  --glow-pos: 52% 48%;
+}
+
+.legends-home-bg--s2 {
+  --glow-size: 46% 62%;
+  --glow-pos: 72% 56%;
+}
+
+.legends-home-bg--s3 {
+  --glow-size: 46% 60%;
+  --glow-pos: 28% 52%;
+}
+
+.legends-home-bg--s4 {
+  --glow-size: 46% 62%;
+  --glow-pos: 70% 54%;
+}
+
+.legends-hero-drag-zone {
+  position: absolute;
+  left: 24%;
+  right: 20%;
+  top: 10%;
+  bottom: 26%;
+  z-index: 6;
+  cursor: grab;
+  touch-action: pan-y;
+}
+
+.legends-hero-drag-zone:active {
+  cursor: grabbing;
+}
+
+.legends-model-loading {
+  position: absolute;
+  left: 52%;
+  top: 46%;
+  z-index: 8;
+  transform: translate(-50%, -50%);
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: rgba(21, 27, 27, 0.85);
+  border: 1px solid rgba(255, 103, 0, 0.4);
+  color: #f4efe4;
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+
+.legends-hero-headline {
+  position: absolute;
+  left: calc(44 * var(--u));
+  bottom: 24vh;
+  z-index: 7;
+  margin: 0;
+  font-family: "Barlow Condensed", sans-serif;
+  font-size: calc(82 * var(--u));
+  font-weight: 900;
+  line-height: 0.88;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transform-origin: left bottom;
+  transform: rotate(-90deg) translateY(100%);
+  pointer-events: none;
+}
+
+.legends-hero-headline span {
+  color: var(--accent);
+}
+
+.legends-hero-badge {
+  position: absolute;
+  z-index: 7;
+  padding: calc(10 * var(--u)) calc(16 * var(--u));
+  border-radius: 999px;
+  background: rgba(21, 27, 27, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(12px);
+  font-size: calc(12 * var(--u));
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #f4efe4;
+  box-shadow: 0 calc(14 * var(--u)) calc(24 * var(--u)) rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+
+.legends-hero-badge--tl {
+  left: 20%;
+  top: 15%;
+  transform: rotate(-4deg);
+}
+
+.legends-hero-badge--tr {
+  right: 17%;
+  top: 19%;
+  transform: rotate(5deg);
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+.legends-hero-badge--br {
+  right: 14%;
+  top: 46%;
+  transform: rotate(-3deg);
+}
+
+.legends-hero-badge--bl {
+  left: 19%;
+  top: 56%;
+  transform: rotate(-5deg);
+}
+
+.legends-orbit-ring {
+  position: absolute;
+  left: 52%;
+  top: 68%;
+  z-index: 5;
+  width: calc(760 * var(--u));
+  height: calc(114 * var(--u));
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.legends-drag-handle {
+  position: absolute;
+  left: 52%;
+  top: 73.5%;
+  z-index: 9;
+  width: calc(40 * var(--u));
+  height: calc(40 * var(--u));
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 1.5px solid color-mix(in srgb, var(--accent) 80%, #ffffff 20%);
+  background: #101616;
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  cursor: grab;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+.legends-drag-handle:hover {
+  transform: translate(-50%, -50%) scale(1.08);
+}
+
+.legends-drag-handle:active {
+  cursor: grabbing;
+}
+
+.legends-thumbs {
+  position: absolute;
+  left: calc(48 * var(--u));
+  bottom: calc(96 * var(--u));
+  z-index: 7;
+  display: flex;
+  gap: calc(10 * var(--u));
+}
+
+.legends-thumb {
+  width: calc(72 * var(--u));
+  height: calc(72 * var(--u));
+  padding: calc(6 * var(--u));
+  border-radius: calc(14 * var(--u));
+  background: rgba(21, 27, 27, 0.88);
+  border: 2px solid rgba(255, 255, 255, 0.16);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: transform 0.25s ease, border-color 0.25s ease, background 0.25s ease;
+}
+
+.legends-thumb:hover {
+  transform: translateY(-3px);
+  border-color: rgba(255, 255, 255, 0.5);
+}
+
+.legends-thumb--active {
+  border-color: var(--accent);
+  background: rgba(255, 103, 0, 0.12);
+}
+
+.legends-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.legends-hero-review {
+  position: absolute;
+  left: calc(48 * var(--u));
+  bottom: calc(28 * var(--u));
+  z-index: 7;
+  width: calc(360 * var(--u));
+  margin: 0;
+  font-size: calc(14.5 * var(--u));
+  line-height: 1.4;
+  color: rgba(255, 255, 255, 0.84);
+}
+
+.legends-hero-review strong {
+  display: block;
+  margin-bottom: calc(4 * var(--u));
+  color: var(--accent);
+  font-size: calc(11.5 * var(--u));
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.legends-hero-center {
+  position: absolute;
+  left: 52%;
+  bottom: calc(24 * var(--u));
+  z-index: 7;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(10 * var(--u));
+}
+
+.legends-hero-price {
+  margin: 0;
+  font-family: "Barlow Condensed", sans-serif;
+  font-size: calc(74 * var(--u));
+  font-weight: 900;
+  line-height: 0.92;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+}
+
+.legends-stepper {
+  display: flex;
+  align-items: center;
+  gap: calc(6 * var(--u));
+}
+
+.legends-stepper button,
+.legends-stepper span {
+  width: calc(42 * var(--u));
+  height: calc(42 * var(--u));
+  border-radius: 50%;
+  background: #151b1b;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  font-size: calc(18 * var(--u));
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+}
+
+.legends-stepper button {
+  cursor: pointer;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.legends-stepper button:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: rgba(255, 103, 0, 0.18);
+}
+
+.legends-stepper button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.legends-hero-right {
+  position: absolute;
+  right: calc(48 * var(--u));
+  bottom: calc(26 * var(--u));
+  z-index: 7;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: calc(12 * var(--u));
+}
+
+.legends-arrows {
+  display: flex;
+  gap: calc(10 * var(--u));
+}
+
+.legends-arrow-btn {
+  width: calc(54 * var(--u));
+  height: calc(54 * var(--u));
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: transform 0.2s ease, background 0.2s ease;
+}
+
+.legends-arrow-btn--outline {
+  border: 1.5px solid rgba(255, 255, 255, 0.78);
+  background: rgba(7, 13, 13, 0.6);
+  color: #ffffff;
+}
+
+.legends-arrow-btn--solid {
+  border: none;
+  background: #ffffff;
+  color: #070d0d;
+}
+
+.legends-arrow-btn:hover {
+  transform: scale(1.06);
+}
+
+.legends-size-chips {
+  display: flex;
+  gap: calc(6 * var(--u));
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.legends-size-chip {
+  height: calc(40 * var(--u));
+  padding: 0 calc(14 * var(--u));
+  border-radius: 999px;
+  border: 1.5px solid rgba(255, 255, 255, 0.55);
+  background: rgba(21, 27, 27, 0.75);
+  color: #ffffff;
+  font-size: calc(13.5 * var(--u));
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.25s ease, color 0.25s ease, border-color 0.25s ease;
+}
+
+.legends-size-chip--active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #070d0d;
+}
+
+.legends-size-chip:disabled {
+  opacity: 0.32;
+  cursor: not-allowed;
+  text-decoration: line-through;
+}
+
+.legends-hero-ctas {
+  display: flex;
+  gap: calc(10 * var(--u));
+}
+
+.legends-pill-cta {
+  height: calc(54 * var(--u));
+  padding: 0 calc(26 * var(--u));
+  border-radius: 999px;
+  font-family: "Barlow Condensed", sans-serif;
+  font-size: calc(21 * var(--u));
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  display: inline-flex;
+  align-items: center;
+  gap: calc(8 * var(--u));
+  cursor: pointer;
+  border: 1.5px solid transparent;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), background 0.25s ease;
+}
+
+.legends-pill-cta:hover {
+  transform: scale(1.04);
+}
+
+.legends-pill-cta--primary {
+  background: var(--accent);
+  color: #070d0d;
+}
+
+.legends-pill-cta--secondary {
+  background: #151b1b;
+  border-color: rgba(255, 255, 255, 0.32);
+  color: #ffffff;
+}
+
+/* Curved cream ribbon & wave */
+.legends-ribbon {
+  position: absolute;
+  top: calc(-32 * var(--u));
+  left: 0;
+  z-index: 4;
+  width: 100%;
+  height: calc(230 * var(--u));
+  pointer-events: none;
+}
+
+.legends-ribbon svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.legends-wave {
+  position: absolute;
+  bottom: calc(-140 * var(--u));
+  left: 0;
+  z-index: 4;
+  width: 100%;
+  height: calc(280 * var(--u));
+  pointer-events: none;
+}
+
+.legends-wave svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* Section copy blocks */
+.legends-story-copy {
+  position: absolute;
+  z-index: 7;
+  width: calc(540 * var(--u));
+  transform: translateY(-50%);
+}
+
+.legends-story-copy--left {
+  left: calc(64 * var(--u));
+  top: 55%;
+}
+
+.legends-story-copy--right {
+  left: 55%;
+  top: 48%;
+}
+
+.legends-story-copy--s4 {
+  left: calc(64 * var(--u));
+  top: 54%;
+}
+
+.legends-story-copy h2 {
+  margin: 0 0 calc(20 * var(--u));
+  font-family: "Barlow Condensed", sans-serif;
+  font-size: calc(74 * var(--u));
+  font-weight: 900;
+  line-height: 0.92;
+  text-transform: uppercase;
+  letter-spacing: -0.01em;
+}
+
+.legends-story-copy h2 span {
+  color: var(--accent);
+}
+
+.legends-story-copy p {
+  margin: 0 0 calc(28 * var(--u));
+  max-width: calc(440 * var(--u));
+  font-size: calc(18 * var(--u));
+  line-height: 1.48;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.legends-story-copy .legends-story-eyebrow {
+  margin: 0 0 calc(12 * var(--u));
+  font-size: calc(12 * var(--u));
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.legends-story-copy h2,
+.legends-story-copy p,
+.legends-story-copy a {
+  opacity: 0;
+  filter: blur(8px);
+  transform: translateY(calc(24 * var(--u)));
+  transition:
+    opacity 0.9s cubic-bezier(0.22, 1, 0.36, 1),
+    filter 0.9s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.legends-story-copy--visible h2 {
+  opacity: 1;
+  filter: blur(0);
+  transform: translateY(0);
+}
+
+.legends-story-copy--visible p {
+  opacity: 1;
+  filter: blur(0);
+  transform: translateY(0);
+  transition-delay: 0.12s;
+}
+
+.legends-story-copy--visible a {
+  opacity: 1;
+  filter: blur(0);
+  transform: translateY(0);
+  transition-delay: 0.24s;
+}
+
+.legends-fallback-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.legends-fallback-stage img {
+  width: min(46vw, 480px);
+  height: auto;
+  filter: drop-shadow(0 28px 40px rgba(0, 0, 0, 0.65));
+}
+
+.site-footer {
+  position: relative;
+  z-index: 15;
+}
+
+@media (max-width: 859px), (max-aspect-ratio: 4 / 5) {
+  .legends-home {
+    --u: min(100vw / 390, 100vh / 844);
+  }
+
+  .legends-home-section {
+    min-height: 600px;
+  }
+
+  .legends-hero-headline {
+    left: calc(16 * var(--u));
+    bottom: 43vh;
+    font-size: calc(46 * var(--u));
+  }
+
+  .legends-hero-badge {
+    font-size: calc(9.5 * var(--u));
+    padding: calc(6 * var(--u)) calc(10 * var(--u));
+  }
+
+  .legends-hero-badge--tl {
+    left: 22%;
+    top: 10%;
+  }
+
+  .legends-hero-badge--tr {
+    right: 6%;
+    top: 13%;
+  }
+
+  .legends-hero-badge--br {
+    right: 6%;
+    top: 44%;
+  }
+
+  .legends-hero-badge--bl {
+    left: 20%;
+    top: 47%;
+  }
+
+  .legends-orbit-ring {
+    left: 54%;
+    top: 52%;
+    width: calc(250 * var(--u));
+    height: calc(52 * var(--u));
+  }
+
+  .legends-drag-handle {
+    left: 54%;
+    top: 55.5%;
+    width: calc(30 * var(--u));
+    height: calc(30 * var(--u));
+  }
+
+  .legends-thumbs {
+    left: calc(14 * var(--u));
+    bottom: calc(116 * var(--u));
+    gap: calc(6 * var(--u));
+  }
+
+  .legends-thumb {
+    width: calc(46 * var(--u));
+    height: calc(46 * var(--u));
+    border-radius: calc(10 * var(--u));
+  }
+
+  .legends-hero-review {
+    left: calc(14 * var(--u));
+    bottom: calc(20 * var(--u));
+    width: calc(164 * var(--u));
+    font-size: calc(11 * var(--u));
+  }
+
+  .legends-hero-center {
+    left: 54%;
+    bottom: calc(206 * var(--u));
+    gap: calc(6 * var(--u));
+  }
+
+  .legends-hero-price {
+    font-size: calc(44 * var(--u));
+  }
+
+  .legends-stepper button,
+  .legends-stepper span {
+    width: calc(32 * var(--u));
+    height: calc(32 * var(--u));
+    font-size: calc(14 * var(--u));
+  }
+
+  .legends-hero-right {
+    right: calc(14 * var(--u));
+    bottom: calc(20 * var(--u));
+    gap: calc(8 * var(--u));
+  }
+
+  .legends-arrow-btn {
+    width: calc(38 * var(--u));
+    height: calc(38 * var(--u));
+  }
+
+  .legends-size-chip {
+    height: calc(28 * var(--u));
+    padding: 0 calc(9 * var(--u));
+    font-size: calc(10.5 * var(--u));
+  }
+
+  .legends-pill-cta {
+    height: calc(40 * var(--u));
+    padding: 0 calc(16 * var(--u));
+    font-size: calc(15 * var(--u));
+  }
+
+  .legends-ribbon {
+    top: calc(-10 * var(--u));
+    height: calc(92 * var(--u));
+  }
+
+  .legends-wave {
+    bottom: calc(-48 * var(--u));
+    height: calc(104 * var(--u));
+  }
+
+  .legends-story-copy {
+    left: calc(22 * var(--u));
+    right: calc(22 * var(--u));
+    width: auto;
+    transform: none;
+  }
+
+  .legends-story-copy--left {
+    top: calc(100 * var(--u));
+  }
+
+  .legends-story-copy--right {
+    top: calc(96 * var(--u));
+  }
+
+  .legends-story-copy--s4 {
+    top: calc(114 * var(--u));
+  }
+
+  .legends-story-copy h2 {
+    font-size: calc(42 * var(--u));
+    margin-bottom: calc(12 * var(--u));
+  }
+
+  .legends-story-copy p {
+    font-size: calc(13.5 * var(--u));
+    margin-bottom: calc(16 * var(--u));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .legends-story-copy h2,
+  .legends-story-copy p,
+  .legends-story-copy a {
+    opacity: 1;
+    filter: none;
+    transform: none;
+    transition: none;
+  }
+}
