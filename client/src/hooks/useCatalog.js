@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { products as fallbackProducts } from "../data/products.js";
-import { API_BASE_URL } from "../utils/apiBase.js";
+import { API_BASE_URL, fetchWithColdStartRetry } from "../utils/apiBase.js";
 
 const apiBase = API_BASE_URL;
 const fallbackBySlug = new Map(fallbackProducts.map((item) => [item.id, item]));
@@ -61,8 +61,14 @@ export function useCatalog() {
     setLoading(true);
     setError("");
     try {
-      const response = await fetch(`${apiBase}/products`);
+      const response = await fetchWithColdStartRetry(`${apiBase}/products`);
+      const contentType = response.headers.get("content-type") || "";
       const payload = await response.json().catch(() => ({}));
+      if (response.ok && contentType.includes("text/html")) {
+        throw new Error(
+          "Backend API returned HTML instead of JSON. Verify /api routes are served before the SPA fallback.",
+        );
+      }
       if (!response.ok) {
         throw new Error(payload.error || "Unable to load product catalog.");
       }

@@ -13,35 +13,87 @@ function IntroLanding() {
   const googleBtnContainerRef = useRef(null);
   const [isExiting, setIsExiting] = useState(false);
   const [isAuthenticating, setIsAuthenticating] = useState(false);
+  const [isCheckingBackend, setIsCheckingBackend] = useState(true);
+  const [isBackendWaking, setIsBackendWaking] = useState(false);
   const [authError, setAuthError] = useState("");
   const [backendOffline, setBackendOffline] = useState(false);
+  const [configError, setConfigError] = useState("");
   const [googleClientId, setGoogleClientId] = useState(
     () => import.meta.env.VITE_GOOGLE_CLIENT_ID || "",
   );
 
   const accountRef = useRef(account);
   accountRef.current = account;
+  const mountedRef = useRef(true);
 
   useEffect(() => {
-    let active = true;
-    account
-      .request("/auth/config", {}, false)
-      .then((cfg) => {
-        if (!active) return;
-        setBackendOffline(false);
-        if (cfg?.googleClientId) {
-          setGoogleClientId(cfg.googleClientId);
-        }
-      })
-      .catch((err) => {
-        if (!active) return;
-        if (!err?.status) {
-          setBackendOffline(true);
-        }
-      });
+    mountedRef.current = true;
     return () => {
-      active = false;
+      mountedRef.current = false;
     };
+  }, []);
+
+  async function fetchBackendAuthConfig({ interactive = false } = {}) {
+    if (mountedRef.current) {
+      setIsCheckingBackend(true);
+      if (interactive) {
+        setAuthError("");
+      }
+    }
+    try {
+      const cfg = await accountRef.current.request(
+        "/auth/config",
+        {},
+        false,
+        {
+          retries: 2,
+          timeoutMs: 22000,
+          onRetry: () => {
+            if (mountedRef.current) {
+              setIsBackendWaking(true);
+            }
+          },
+        },
+      );
+      if (!mountedRef.current) return { ok: false, clientId: "" };
+      setBackendOffline(false);
+      setConfigError("");
+      setIsBackendWaking(false);
+      const resolvedId = cfg?.googleClientId || googleClientId || "";
+      if (cfg?.googleClientId) {
+        setGoogleClientId(cfg.googleClientId);
+      }
+      return { ok: true, clientId: resolvedId };
+    } catch (err) {
+      if (!mountedRef.current) return { ok: false, clientId: "" };
+      setIsBackendWaking(false);
+      if (!err?.status) {
+        setBackendOffline(true);
+        return {
+          ok: false,
+          clientId: googleClientId,
+          offline: true,
+          error:
+            "Unable to reach the backend API server. Render free tier may still be waking up — try again in a moment.",
+        };
+      }
+      if (err.status === 404 || err.status >= 500) {
+        const message =
+          err.message ||
+          "Backend auth configuration endpoint could not be reached.";
+        setConfigError(message);
+        return { ok: false, clientId: googleClientId, error: message };
+      }
+      return { ok: false, clientId: googleClientId, error: err.message || "" };
+    } finally {
+      if (mountedRef.current) {
+        setIsCheckingBackend(false);
+      }
+    }
+  }
+
+  useEffect(() => {
+    fetchBackendAuthConfig();
   }, [account.request]);
 
   useEffect(() => {
@@ -125,8 +177,8 @@ function IntroLanding() {
     );
   }
 
-  function handleExplore() {
-    if (isExiting || isAuthenticating) return;
+  async function handleExplore() {
+    if (isExiting || isAuthenticating || isCheckingBackend) return;
     setAuthError("");
 
     if (account.isAuthenticated) {
@@ -134,18 +186,22 @@ function IntroLanding() {
       return;
     }
 
-    if (backendOffline) {
-      setAuthError(
-        "Unable to reach the backend API server. Verify the API service is running and check your network connection.",
-      );
-      return;
-    }
-
-    if (!googleClientId) {
-      setAuthError(
-        "Google authentication is not configured. Set GOOGLE_CLIENT_ID in the backend environment to enable Explore sign-in.",
-      );
-      return;
+    let resolvedClientId = googleClientId;
+    if (backendOffline || !resolvedClientId) {
+      const result = await fetchBackendAuthConfig({ interactive: true });
+      if (!result.ok && result.offline) {
+        setAuthError(result.error);
+        return;
+      }
+      resolvedClientId = result.clientId || "";
+      if (!resolvedClientId) {
+        setAuthError(
+          result.error ||
+            configError ||
+            "Google authentication is not configured. Set GOOGLE_CLIENT_ID in the backend environment to enable Explore sign-in.",
+        );
+        return;
+      }
     }
 
     setIsAuthenticating(true);
@@ -369,6 +425,25 @@ function IntroLanding() {
           engineered for relentless momentum.
         </p>
 
+        {isBackendWaking && !authError && (
+          <div
+            role="status"
+            style={{
+              maxWidth: "460px",
+              margin: "0 auto 16px",
+              textAlign: "center",
+              background: "rgba(255, 103, 0, 0.12)",
+              border: "1px solid rgba(255, 103, 0, 0.35)",
+              color: "#ffb380",
+              padding: "10px 16px",
+              borderRadius: "8px",
+              fontSize: "13px",
+            }}
+          >
+            Waking backend server (Render free tier cold start)… please wait a moment.
+          </div>
+        )}
+
         {authError && (
           <div
             className="checkout-message checkout-message--error"
@@ -391,11 +466,21 @@ function IntroLanding() {
 
         <button
           className="legends-intro__explore"
-          disabled={isExiting || isAuthenticating}
+          disabled={isExiting || isAuthenticating || (isCheckingBackend && !account.isAuthenticated)}
           onClick={handleExplore}
           type="button"
         >
-          <span>{isAuthenticating ? "AUTHENTICATING…" : "EXPLORE"}</span>
+          <span>
+            {account.isAuthenticated
+              ? "EXPLORE"
+              : isAuthenticating
+                ? "AUTHENTICATING…"
+                : isCheckingBackend && isBackendWaking
+                  ? "WAKING SERVER…"
+                  : isCheckingBackend
+                    ? "CONNECTING…"
+                    : "EXPLORE"}
+          </span>
           <svg aria-hidden="true" viewBox="0 0 20 20">
             <path d="M3.5 10h12m-5-5 5 5-5 5" />
           </svg>

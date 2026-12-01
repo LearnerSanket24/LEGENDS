@@ -3,6 +3,7 @@ import { config as loadEnv } from "dotenv";
 import { fileURLToPath } from "node:url";
 
 loadEnv({ path: fileURLToPath(new URL("../.env", import.meta.url)) });
+loadEnv({ path: fileURLToPath(new URL("../../.env", import.meta.url)) });
 
 if (
   (process.env.MONGODB_URI || "").startsWith("mongodb+srv://") &&
@@ -22,8 +23,10 @@ if (!process.env.MONGODB_URI) {
 }
 
 const isProduction = process.env.NODE_ENV === "production";
-const rawClientOrigins = (process.env.CLIENT_ORIGIN || (isProduction ? "" : "http://localhost:5173"))
-  .split(",")
+const rawClientOrigins = [
+  ...(process.env.CLIENT_ORIGIN || (isProduction ? "" : "http://localhost:5173")).split(","),
+  ...(process.env.RENDER_EXTERNAL_URL ? [process.env.RENDER_EXTERNAL_URL] : []),
+]
   .map((origin) => origin.trim().replace(/\/+$/, ""))
   .filter(Boolean);
 

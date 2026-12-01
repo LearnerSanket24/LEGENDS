@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { API_BASE_URL } from "../utils/apiBase.js";
+import { API_BASE_URL, fetchWithColdStartRetry } from "../utils/apiBase.js";
 
 const apiBase = API_BASE_URL;
 const tokenStorageKey = "legends-account-token-v1";
@@ -18,16 +18,28 @@ export function useAccount() {
   const [sessionError, setSessionError] = useState(storedSession.error);
   const [loading, setLoading] = useState(Boolean(token));
 
-  const request = useCallback(async (path, options = {}, includeAuth = true) => {
-    const response = await fetch(`${apiBase}${path}`, {
-      ...options,
-      headers: {
-        ...(options.body ? { "Content-Type": "application/json" } : {}),
-        ...(includeAuth && token ? { Authorization: "Bearer " + token } : {}),
-        ...options.headers,
+  const request = useCallback(async (path, options = {}, includeAuth = true, requestMeta = {}) => {
+    const response = await fetchWithColdStartRetry(
+      `${apiBase}${path}`,
+      {
+        ...options,
+        headers: {
+          ...(options.body ? { "Content-Type": "application/json" } : {}),
+          ...(includeAuth && token ? { Authorization: "Bearer " + token } : {}),
+          ...options.headers,
+        },
       },
-    });
+      requestMeta,
+    );
+    const contentType = response.headers.get("content-type") || "";
     const payload = await response.json().catch(() => ({}));
+    if (response.ok && contentType.includes("text/html")) {
+      const error = new Error(
+        "Backend API returned HTML instead of JSON. Verify /api routes are served before the SPA fallback.",
+      );
+      error.status = 502;
+      throw error;
+    }
     if (response.status === 401 && token && includeAuth) {
       setToken("");
       setUser(null);
